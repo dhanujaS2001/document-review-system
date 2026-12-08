@@ -7,13 +7,21 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>Document Review Dashboard</h2>
 
-       <div class="d-flex gap-2">
+        <div class="d-flex gap-2">
             <!-- Download All -->
             <a href="{% url 'download_all_ready_files' %}"
                class="btn btn-success"
                title="Download All Ready Files">
                 <i class="bi bi-download"></i>
             </a>
+
+            <!-- Upload Reports -->
+            <button class="btn btn-secondary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#reportModal"
+                    title="Upload AI / Similarity Reports">
+                Upload Reports
+            </button>
 
             <!-- Upload -->
             <button class="btn btn-primary"
@@ -35,8 +43,6 @@
 
             <th>Project ID</th>
 
-            {% comment %} <th>Project Name</th> {% endcomment %}
-
             <th>
                 <div class="d-flex align-items-center gap-1">
                     <span>Uploaded By</span>
@@ -55,7 +61,7 @@
                             <!-- All Authors -->
                             <li>
                                 <a class="dropdown-item"
-                                href="{% url 'dashboard' %}">
+                                   href="{% url 'dashboard' %}">
                                     All Authors
                                 </a>
                             </li>
@@ -67,7 +73,7 @@
                             {% for author in authors %}
                                 <li>
                                     <a class="dropdown-item"
-                                    href="?uploaded_by={{ author.id }}">
+                                       href="?uploaded_by={{ author.id }}">
                                         {{ author.get_full_name }}
                                     </a>
                                 </li>
@@ -80,9 +86,13 @@
 
             <th>Project Document</th>
 
-            <th>Review Document</th>
+            {% comment %} <th>Review Document</th> {% endcomment %}
 
-            <th>Review Comments</th>
+            {% comment %} <th>Review Comments</th> {% endcomment %}
+
+            <th>AI Report</th>
+
+            <th>Similarity Report</th>
 
             <th>Status</th>
 
@@ -102,46 +112,68 @@
 
             <td>{{ project.project_code }}</td>
 
-            {% comment %} <td>{{ project.project_name }}</td> {% endcomment %}
-
             <td>{{ project.uploaded_by.get_full_name }}</td>
 
             <td>
-
                 <a href="{{ project.project_document.url }}"
                    class="btn btn-sm btn-success"
                    download>
-
                     Download
-
                 </a>
-
             </td>
 
-            <td>
-
+            {% comment %} <td>
                 {% if project.review_document %}
-
                 <a href="{{ project.review_document.url }}"
                    class="btn btn-sm btn-info"
                    download>
-
                     Download
-
                 </a>
-
                 {% else %}
-
                 -
-
                 {% endif %}
+            </td> {% endcomment %}
 
+            {% comment %} <td>
+                {{ project.review_description|default:"-" }}
+            </td> {% endcomment %}
+
+            <!-- AI Report -->
+            <td>
+                {% if project.ai_report %}
+                    {% if project.ai_pct is not None %}
+                        <span class="badge {% if project.ai_pct >= 20 %}bg-danger{% else %}bg-success{% endif %}">
+                            {{ project.ai_pct }}%
+                        </span>
+                    {% elif project.ai_below_threshold %}
+                        <span class="badge bg-success">&lt;20%</span>
+                    {% endif %}
+                    <a href="{{ project.ai_report.url }}"
+                       class="btn btn-sm btn-outline-dark"
+                       download>
+                        PDF
+                    </a>
+                {% else %}
+                    -
+                {% endif %}
             </td>
 
+            <!-- Similarity Report -->
             <td>
-
-                {{ project.review_description|default:"-" }}
-
+                {% if project.similarity_report %}
+                    {% if project.similarity_pct is not None %}
+                        <span class="badge {% if project.similarity_pct > 25 %}bg-danger{% elif project.similarity_pct > 15 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ project.similarity_pct }}%
+                        </span>
+                    {% endif %}
+                    <a href="{{ project.similarity_report.url }}"
+                       class="btn btn-sm btn-outline-dark"
+                       download>
+                        PDF
+                    </a>
+                {% else %}
+                    -
+                {% endif %}
             </td>
 
             <td>
@@ -188,7 +220,6 @@
                         data-bs-toggle="modal"
                         data-bs-target="#editModal"
                         data-id="{{ project.id }}"
-                        data-name="{{ project.project_name }}"
                         data-description="{{ project.description }}">
                     Edit
                 </button>
@@ -199,13 +230,9 @@
         {% empty %}
 
         <tr>
-
-            <td colspan="9" class="text-center">
-
+            <td colspan="10" class="text-center">
                 No Projects Available
-
             </td>
-
         </tr>
 
         {% endfor %}
@@ -262,7 +289,6 @@
                             <option value="">
                                 Select Author
                             </option>
-                            
 
                             {% for user in authors %}
 
@@ -275,21 +301,6 @@
                         </select>
 
                     </div>
-
-                    <!-- Project Name -->
-                    {% comment %} <div class="mb-3">
-
-                        <label class="form-label">
-                            Project Name
-                        </label>
-
-                        <input type="text"
-                               name="project_name"
-                               class="form-control"
-                               placeholder="Enter Project Name"
-                               required>
-
-                    </div> {% endcomment %}
 
                     <!-- Description -->
                     <div class="mb-3">
@@ -331,16 +342,12 @@
                     <button type="button"
                             class="btn btn-secondary"
                             data-bs-dismiss="modal">
-
                         Close
-
                     </button>
 
                     <button type="submit"
                             class="btn btn-primary">
-
                         Upload
-
                     </button>
 
                 </div>
@@ -351,6 +358,63 @@
 
     </div>
 
+</div>
+
+<!-- Report Upload Modal -->
+<div class="modal fade" id="reportModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+
+            <form method="POST"
+                  action="{% url 'upload_reports' %}"
+                  enctype="multipart/form-data">
+
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Upload AI / Similarity Reports</h5>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="mb-3">
+                        <label class="form-label">Report Files (PDF or ZIP)</label>
+
+                        <input type="file"
+                               name="report_files"
+                               class="form-control"
+                               multiple
+                               accept=".pdf,.zip"
+                               required>
+
+                        <small class="text-muted">
+                            Select PDFs and/or a .zip containing AI and Similarity PDFs.
+                        </small>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Close
+                    </button>
+
+                    <button type="submit" class="btn btn-primary">
+                        Upload
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
 </div>
 
 <!-- Review Modal -->
@@ -400,6 +464,7 @@
                     <div class="mb-3">
                         <label>Review Comments</label>
                         <textarea name="review_description"
+                                  id="review_description"
                                   class="form-control"
                                   rows="5"></textarea>
                     </div>
@@ -445,7 +510,7 @@
 </div>
 
 <!-- Edit Modal -->
- <div class="modal fade" id="editModal" tabindex="-1">
+<div class="modal fade" id="editModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
 
@@ -471,15 +536,6 @@
                 </div>
 
                 <div class="modal-body">
-
-                    {% comment %} <div class="mb-3">
-                        <label>Project Name</label>
-
-                        <input type="text"
-                               id="edit_project_name"
-                               name="project_name"
-                               class="form-control">
-                    </div> {% endcomment %}
 
                     <div class="mb-3">
                         <label>Description</label>
@@ -534,6 +590,9 @@ document.querySelectorAll(".review-btn").forEach(button => {
         document.getElementById("review_project_code").value =
             this.dataset.code;
 
+        document.getElementById("review_description").value =
+            this.dataset.description || "";
+
     });
 
 });
@@ -545,9 +604,6 @@ document.querySelectorAll(".edit-btn").forEach(button => {
 
         document.getElementById("edit_project_id").value =
             this.dataset.id;
-
-        document.getElementById("edit_project_name").value =
-            this.dataset.name;
 
         document.getElementById("edit_description").value =
             this.dataset.description;

@@ -13,8 +13,7 @@ def generate_project_code(user):
     )
 
     if latest:
-        number = int(latest.project_code[3:])
-        number += 1
+        number = int(latest.project_code[len(prefix):]) + 1
     else:
         number = 1
 
@@ -24,11 +23,6 @@ def generate_review_code(doc_obj):
     return f"RE_{doc_obj.project_code}"
 
 
-def review_upload_path(instance, filename):
-    extension = filename.split(".")[-1]
-    review_code = generate_review_code(instance)
-    return f"reviews/{review_code}.{extension}"
-
 def project_upload_path(instance, filename):
 
     extension = filename.split(".")[-1]
@@ -37,14 +31,19 @@ def project_upload_path(instance, filename):
 
 
 def review_upload_path(instance, filename):
-    print(instance)
     extension = filename.split(".")[-1]
+    return f"reviews/{generate_review_code(instance)}.{extension}"
 
-    reviewer = instance.reviewed_by.prefix
 
-    filename = generate_review_code(instance)
+def ai_report_upload_path(instance, filename):
+    extension = filename.split(".")[-1]
+    return f"reports/ai/{instance.project_code}_AI.{extension}"
 
-    return f"reviews/{filename}.{extension}"
+
+def similarity_report_upload_path(instance, filename):
+    extension = filename.split(".")[-1]
+    return f"reports/similarity/{instance.project_code}_SIM.{extension}"
+
 
 class Project(models.Model):
 
@@ -90,6 +89,29 @@ class Project(models.Model):
         null=True
     )
 
+    # ---- Turnitin reports ----
+    ai_report = models.FileField(
+        upload_to=ai_report_upload_path,
+        blank=True,
+        null=True
+    )
+
+    similarity_report = models.FileField(
+        upload_to=similarity_report_upload_path,
+        blank=True,
+        null=True
+    )
+
+    similarity_pct = models.PositiveSmallIntegerField(blank=True, null=True)
+
+    ai_pct = models.PositiveSmallIntegerField(blank=True, null=True)
+
+    # Turnitin prints "*%" (hides the number) when the AI score is under 20%
+    ai_below_threshold = models.BooleanField(default=False)
+
+    # Everything else parsed from the PDFs (match groups, top sources, cover info...)
+    report_data = models.JSONField(default=dict, blank=True)
+
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
@@ -105,10 +127,12 @@ class Project(models.Model):
         null=True,
         help_text="Name of the student the approved project was given to"
     )
-    leaner_no = models.CharField(max_length=200,
-            blank=True,
-            null=True)
-    
+
+    leaner_no = models.CharField(
+        max_length=200,
+        blank=True,
+        null=True
+    )
 
     def __str__(self):
         return self.project_code
