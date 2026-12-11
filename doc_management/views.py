@@ -134,6 +134,9 @@ def re_upload_doc(request):
             re_upload_file = request.FILES.get("project_document")
             if re_upload_file:
                 replace_file(project.project_document, re_upload_file)
+                project.similarity_pct = None
+                project.ai_pct = None
+                project.ai_below_threshold = False
             project.description = request.POST.get("edit_description")
             project.status = "READY"
             project.save()
@@ -199,29 +202,19 @@ def _fallback_kind(filename):
 # --------------------------------------------------------------------------
 
 def _report_limits():
-    """Limits live in settings.py so you can change them without touching code:
-        REPORT_SIMILARITY_MAX = 25   # similarity % allowed
-        REPORT_AI_MAX = 20           # AI % allowed (Turnitin hides anything under 20%)
-    """
-    return (
-        getattr(settings, "REPORT_SIMILARITY_MAX", 25),
-        getattr(settings, "REPORT_AI_MAX", 20),
-    )
+    """AI % allowed. Set REPORT_AI_MAX in settings.py to change it."""
+    return getattr(settings, "REPORT_AI_MAX", 20)
 
 
 def _evaluate_reports(project):
-    """Returns (approved: bool, reasons: list[str]), or None when we don't yet
-    have BOTH a similarity number and an AI number to decide with."""
-    sim_max, ai_max = _report_limits()
+    """Returns (approved, reasons), or None if there is no AI result yet.
+    Similarity is saved for reference only and does not affect the decision."""
+    ai_max = _report_limits()
 
-    has_sim = project.similarity_pct is not None
-    has_ai = project.ai_pct is not None or project.ai_below_threshold
-    if not (has_sim and has_ai):
+    if project.ai_pct is None and not project.ai_below_threshold:
         return None
 
     reasons = []
-    if project.similarity_pct > sim_max:
-        reasons.append(f"Similarity is {project.similarity_pct}%")
     if project.ai_pct is not None and project.ai_pct > ai_max:
         reasons.append(f"AI content is {project.ai_pct}%")
 
@@ -230,8 +223,9 @@ def _evaluate_reports(project):
 
 def _report_summary(project):
     ai = f"{project.ai_pct}%" if project.ai_pct is not None else "below 20%"
-    return f"Similarity: {project.similarity_pct}%, AI: {ai}"
-
+    sim = (f"{project.similarity_pct}%"
+           if project.similarity_pct is not None else "not available")
+    return f"AI: {ai}, Similarity: {sim}"
 
 def _notify_author(project, approved, reasons):
     """Email the author the automatic decision. Returns True if sent."""

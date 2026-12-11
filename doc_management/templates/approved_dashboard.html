@@ -73,6 +73,7 @@
                 </div>
             </th>
             <th>Description</th>
+            <th>Similarity Report</th>
 
             <th>Given To</th>
 
@@ -99,6 +100,23 @@
             <td>{{ project.given_to|default:"-" }}</td>
 
             <td>{{ project.leaner_no|default:"-" }}</td>
+
+            <td>
+                {% if project.similarity_report %}
+                    {% if project.similarity_pct is not None %}
+                        <span class="badge {% if project.similarity_pct > 25 %}bg-danger{% elif project.similarity_pct > 15 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ project.similarity_pct }}%
+                        </span>
+                    {% endif %}
+                    <a href="{{ project.similarity_report.url }}"
+                       class="btn btn-sm btn-outline-dark"
+                       download>
+                        PDF
+                    </a>
+                {% else %}
+                    -
+                {% endif %}
+            </td>
 
             <td>
                 <a href="{{ project.project_document.url }}"
